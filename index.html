@@ -334,7 +334,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 let instalar = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalar = e; $("btnInstalar").classList.remove("hidden"); });
 window.addEventListener("appinstalled", () => { $("cInstalar").classList.add("hidden"); });
-if (matchMedia("(display-mode: standalone)").matches) $("cInstalar").classList.add("hidden");
+if (matchMedia("(display-mode: standalone)").matches || window.Capacitor || /; wv\)/.test(navigator.userAgent)) $("cInstalar").classList.add("hidden");
 $("btnInstalar").onclick = async () => { if (!instalar) return; instalar.prompt(); await instalar.userChoice.catch(() => {}); instalar = null; $("btnInstalar").classList.add("hidden"); };
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
