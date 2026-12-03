@@ -1,0 +1,9 @@
+{
+  "appId": "pe.gman26.finanzas",
+  "appName": "Finanzas del Hogar",
+  "webDir": "www",
+  "server": {
+    "url": "https://gman26-gmch.github.io/finanzas-hogar/",
+    "androidScheme": "https"
+  }
+}
