@@ -257,6 +257,11 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
         </div>
         <button class="btn full" style="margin-top:10px" id="ncAdd" type="button">Agregar categoría</button>
       </div>
+      <div class="card"><h2>Mi cuenta</h2>
+        <p class="muted" style="margin-top:0">Entraste como <b id="ajEmail"></b></p>
+        <label for="ajPass">Nueva contraseña</label>
+        <div class="row"><input id="ajPass" type="password" minlength="6" autocomplete="new-password" style="flex:1"><button class="btn" id="ajCambiaPass" type="button">Cambiar</button></div>
+      </div>
       <div class="card"><h2>Datos</h2>
         <button class="btn full" id="ajCsv" type="button">Descargar movimientos del mes (CSV)</button>
         <button class="btn full danger" style="margin-top:10px" id="ajSalir" type="button">Cerrar sesión</button>
@@ -552,18 +557,31 @@ function llenarCatsForm(sel) {
   $("dCat").value = sel || "";
 }
 function llenarMediosForm(sel) {
-  $("dMedio").innerHTML = '<option value="">—</option>' + S.medios.filter(m => m.activo || m.id === sel)
-    .map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join("");
+  const xs = S.medios.filter(m => m.activo || m.id === sel);
+  const orden = [S.dQuien, ...S.miembros.map(m => m.user_id).filter(u => u !== S.dQuien)];
+  const grupos = orden.map(u => [`De ${nombreDe(u)}`, xs.filter(m => m.titular === u)]);
+  grupos.push(["Compartidos", xs.filter(m => !m.titular || !miembro(m.titular))]);
+  $("dMedio").innerHTML = '<option value="">—</option>' + grupos.filter(([, ms]) => ms.length).map(([g, ms]) =>
+    `<optgroup label="${esc(g)}">${ms.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join("")}</optgroup>`).join("");
   $("dMedio").value = sel || "";
   cuotasVis();
 }
 function cuotasVis() { $("dCuotasBox").classList.toggle("hidden", !(S.dTipo === "gasto" && medioDe($("dMedio").value)?.tipo === "credito")); }
-$("dMedio").addEventListener("change", cuotasVis);
+$("dMedio").addEventListener("change", () => {
+  const t = medioDe($("dMedio").value)?.titular;
+  if (t && miembro(t) && t !== S.dQuien) { S.dQuien = t; setSeg("dQuien", t); llenarMediosForm($("dMedio").value); }
+  cuotasVis();
+});
 function quienSeg() {
   $("dQuien").innerHTML = S.miembros.map(m => `<button type="button" data-v="${esc(m.user_id)}">${avatar(m.user_id, "s")}${esc(m.nombre)}</button>`).join("");
   setSeg("dQuien", S.dQuien);
 }
-$("dQuien").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.dQuien = b.dataset.v; setSeg("dQuien", S.dQuien); } });
+$("dQuien").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.dQuien = b.dataset.v; setSeg("dQuien", S.dQuien);
+  const t = medioDe($("dMedio").value)?.titular;
+  llenarMediosForm(t && miembro(t) && t !== S.dQuien ? "" : $("dMedio").value);
+});
 $("dTipo").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   S.dTipo = b.dataset.v; setSeg("dTipo", S.dTipo); llenarCatsForm(""); cuotasVis(); etiquetasTipo();
@@ -629,8 +647,11 @@ function renderAjustes() {
   $("ajMiembros").innerHTML = S.miembros.map(m => `<div class="item"><span class="row">${avatar(m.user_id)}<span>${esc(m.nombre)}${m.user_id === S.user.id ? ' <span class="muted">(tú)</span>' : ""}</span></span></div>`).join("");
   $("ajMiNombre").value = miembro(S.user.id)?.nombre || "";
   $("ajMedios").innerHTML = S.medios.filter(m => m.activo).map(m => { const t = TIPO_MEDIO[m.tipo] || TIPO_MEDIO.otro;
-    return `<div class="item"><span><span class="pt" style="background:${t[1]}"></span> ${esc(m.nombre)} <span class="muted">· ${t[0]}${m.titular ? " · " + esc(nombreDe(m.titular)) : ""}</span></span>
+    const ops = '<option value="">Compartido</option>' + S.miembros.map(mb => `<option value="${esc(mb.user_id)}"${mb.user_id === m.titular ? " selected" : ""}>De ${esc(mb.nombre)}</option>`).join("");
+    return `<div class="item"><span style="flex:1"><span class="pt" style="background:${t[1]}"></span> ${esc(m.nombre)}<br><span class="muted">${t[0]}</span></span>
+      <select class="tit" data-medio="${esc(m.id)}" aria-label="Titular de ${esc(m.nombre)}" style="width:auto;min-height:40px;font-size:14px;padding:6px 8px">${ops}</select>
       <button class="x" data-medio="${esc(m.id)}" type="button">Quitar</button></div>`; }).join("");
+  $("ajEmail").textContent = S.user.email || "";
   const cs = S.cats.filter(c => c.tipo === S.ncTipo && c.activa);
   $("ajCats").innerHTML = cs.map(c => `<div class="item"><span><span class="pt" style="background:${colorGrupo(c.grupo)}"></span> ${esc(c.nombre)} <span class="muted">· ${esc(c.grupo)}</span></span><button class="x" data-cat="${esc(c.id)}" type="button">Quitar</button></div>`).join("");
   $("dlGrupos").innerHTML = [...new Set(cs.map(c => c.grupo))].map(g => `<option value="${esc(g)}">`).join("");
@@ -665,6 +686,20 @@ $("tAj").addEventListener("click", async e => {
   lista.find(x => x.id === id)[campo] = false; renderAjustes(); llenarSelects();
   msg("ajMsg", "Quitado. Los movimientos anteriores lo conservan.");
 });
+$("ajMedios").addEventListener("change", async e => {
+  const s = e.target.closest("select.tit"); if (!s) return;
+  const id = s.dataset.medio, titular = s.value || null;
+  const { error } = await sb.from("medios_pago").update({ titular }).eq("id", id);
+  if (error) return msg("ajMsg", errTxt(error), true);
+  medioDe(id).titular = titular; msg("ajMsg", "Titular actualizado.");
+});
+$("ajCambiaPass").onclick = async () => {
+  const p = $("ajPass").value;
+  if (p.length < 6) return msg("ajMsg", "La contraseña debe tener al menos 6 caracteres.", true);
+  const { error } = await sb.auth.updateUser({ password: p });
+  if (error) return msg("ajMsg", errTxt(error), true);
+  $("ajPass").value = ""; msg("ajMsg", "Contraseña cambiada.");
+};
 $("ajCsv").onclick = () => {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const filas = [["Fecha","Tipo","Monto","Grupo","Categoría","Medio de pago","Quién","Cuotas","Descripción"]].concat(
