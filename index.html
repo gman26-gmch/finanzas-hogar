@@ -71,10 +71,13 @@ label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14px
 .mes span{font-weight:700;font-size:15px;min-width:118px;text-align:center;white-space:nowrap}
 .hero .lbl{font-size:14px;opacity:.85;margin-top:14px}
 .hero .big{font-size:clamp(40px,11vw,60px);line-height:1;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.3)}
-.chips{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
-.chip{background:rgba(255,255,255,.14);backdrop-filter:blur(10px);border-radius:16px;padding:10px 14px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.chip{background:rgba(255,255,255,.14);backdrop-filter:blur(10px);border-radius:16px;padding:10px 12px}
 .chip .t{font-size:13px;opacity:.85;display:flex;align-items:center;gap:6px}
-.chip .num{font-size:20px;white-space:nowrap}
+.chip .num{font-size:clamp(14px,4.1vw,20px);white-space:nowrap}
+.chip .sub{font-size:11px;opacity:.8;white-space:nowrap;margin-top:2px}
+.usd{font-size:12px;color:var(--mute);font-weight:600;text-align:right;white-space:nowrap}
+.ahorro-big{font-size:clamp(22px,6vw,34px);color:#f59f00;white-space:nowrap}
 .pt{width:8px;height:8px;border-radius:50%;display:inline-block}
 .sugiere{display:inline-flex;align-items:center;gap:8px;margin-top:10px;background:rgba(255,255,255,.16);border:1.5px dashed rgba(255,255,255,.5);color:#fff;border-radius:99px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;align-self:flex-start}
 /* lista */
@@ -186,11 +189,12 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
       <button class="sugiere hidden" id="hSug" type="button">＋ Pongan aquí una foto de los dos</button>
       <div class="esp"></div>
       <div class="mes"><button id="mPrev" aria-label="Mes anterior">‹</button><span id="mLbl"></span><button id="mNext" aria-label="Mes siguiente">›</button></div>
-      <div class="lbl">Balance del mes</div>
+      <div class="lbl">Balance del mes <span id="kUsd"></span></div>
       <div class="big num" id="kBal">S/ 0.00</div>
       <div class="chips">
         <div class="chip"><div class="t"><span class="pt" style="background:#2fd18a"></span>Ingresos</div><div class="num" id="kIn">S/ 0.00</div></div>
         <div class="chip"><div class="t"><span class="pt" style="background:#ff6b5e"></span>Gastos</div><div class="num" id="kOut">S/ 0.00</div></div>
+        <div class="chip"><div class="t"><span class="pt" style="background:#f59f00"></span>Ahorro</div><div class="num" id="kAh">S/ 0.00</div></div>
       </div>
     </div>
   </div>
@@ -208,6 +212,7 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
 
     <div id="tRes" class="hidden">
       <div class="card"><h2>¿Quién pagó este mes?</h2><div class="pareja" id="rQuien"></div></div>
+      <div class="card"><h2>Ahorro</h2><div id="rAhorro"></div></div>
       <div class="card"><h2>Gastos por grupo</h2><div id="rGrupo"></div></div>
       <div class="card"><h2>Por medio de pago</h2><div id="rMedio"></div></div>
       <div class="card"><h2>Donde más gastamos</h2><div id="rCat"></div></div>
@@ -242,10 +247,11 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
           <select id="nmTipo" aria-label="Tipo de medio">
             <option value="credito">Tarjeta de crédito</option><option value="debito">Débito / transferencia</option>
             <option value="yape">Yape</option><option value="plin">Plin</option><option value="efectivo">Efectivo</option>
-            <option value="regalo">Tarjeta de regalo</option><option value="otro">Otro</option>
+            <option value="regalo">Tarjeta de regalo</option><option value="ahorro">Cuenta de ahorros</option><option value="otro">Otro</option>
           </select>
         </div>
-        <select id="nmTitular" style="margin-top:10px" aria-label="Titular"></select>
+        <div class="grid2" style="margin-top:10px"><select id="nmTitular" aria-label="Titular"></select>
+          <select id="nmMoneda" aria-label="Moneda"><option value="PEN">En soles (S/)</option><option value="USD">En dólares (US$)</option></select></div>
         <button class="btn full" style="margin-top:10px" id="nmAdd" type="button">Agregar medio de pago</button>
       </div>
       <div class="card"><h2>Categorías</h2>
@@ -285,13 +291,14 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
   <div class="asa"></div>
   <div class="top"><h2 id="dTitulo" style="margin:0">Nuevo movimiento</h2><button type="button" class="btn" id="dCerrar" aria-label="Cerrar">✕</button></div>
   <div class="seg tipo" id="dTipo" style="margin-top:14px"><button data-v="gasto" class="on" type="button">Gasto</button><button data-v="ingreso" type="button">Ingreso</button></div>
-  <label for="dMonto">Monto (S/)</label><input id="dMonto" class="monto" inputmode="decimal" placeholder="0.00" required autocomplete="off">
+  <label for="dMonto" id="dMontoLbl">Monto (S/)</label><input id="dMonto" class="monto" inputmode="decimal" placeholder="0.00" required autocomplete="off">
   <label id="dQuienLbl">¿Quién pagó?</label><div class="seg quien" id="dQuien"></div>
   <label for="dCat">Categoría</label><select id="dCat" required></select>
   <div class="grid2">
     <div><label for="dMedio" id="dMedioLbl">Medio de pago</label><select id="dMedio"></select></div>
     <div><label for="dFecha">Fecha</label><input id="dFecha" type="date" required></div>
   </div>
+  <div id="dTcBox" class="hidden"><label for="dTc">Tipo de cambio (S/ por US$)</label><input id="dTc" inputmode="decimal" placeholder="Ej. el del día" autocomplete="off"><div class="muted" id="dTcEq" style="margin-top:4px"></div></div>
   <div id="dCuotasBox" class="hidden"><label for="dCuotas">Cuotas</label><input id="dCuotas" type="number" min="1" max="48" value="1" inputmode="numeric"></div>
   <label for="dDesc">Descripción (opcional)</label><input id="dDesc" placeholder="Ej. Plaza Vea, menú, pasaje…" autocomplete="off">
   <button class="btn pri full" style="margin-top:20px" id="dGuardar">Guardar</button>
@@ -313,12 +320,15 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const soles = new Intl.NumberFormat("es-PE", {style:"currency", currency:"PEN"});
 const fmt = n => soles.format(n || 0);
+const nf2 = new Intl.NumberFormat("es-PE", {minimumFractionDigits:2, maximumFractionDigits:2});
+const dolares = { format: n => "US$ " + nf2.format(n || 0) };
+const fmtM = (n, mon) => mon === "USD" ? dolares.format(n || 0) : soles.format(n || 0);
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-const TIPO_MEDIO = {credito:["Crédito","#4263eb"],debito:["Débito","#0b7285"],yape:["Yape","#862e9c"],plin:["Plin","#0ca678"],efectivo:["Efectivo","#e8890c"],regalo:["Regalo","#d6336c"],otro:["Otro","#868e96"]};
+const TIPO_MEDIO = {credito:["Crédito","#4263eb"],debito:["Débito","#0b7285"],yape:["Yape","#862e9c"],plin:["Plin","#0ca678"],efectivo:["Efectivo","#e8890c"],ahorro:["Ahorros","#f59f00"],regalo:["Regalo","#d6336c"],otro:["Otro","#868e96"]};
 const COLOR_GRUPO = {"Vivienda":"#4263eb","Alimentación":"#e8890c","Transporte":"#0b7285","Salud":"#e5483b","Hogar":"#5c940d","Personal":"#d6336c","Entretenimiento":"#862e9c","Educación":"#1971c2","Finanzas":"#495057","Otros":"#868e96","Trabajo":"#12a86a","Extras":"#2fb380"};
 const PALETA = ["#12a86a","#e5483b","#4263eb","#e8890c","#862e9c","#0b7285","#d6336c","#5c940d","#1971c2","#868e96"];
-const colorGrupo = (g, i) => COLOR_GRUPO[g] || PALETA[(i || 0) % PALETA.length];
+const colorGrupo = (g, i) => g === "Ahorro" ? "#f59f00" : (COLOR_GRUPO[g] || PALETA[(i || 0) % PALETA.length]);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 let instalar = null;
@@ -475,7 +485,13 @@ async function cargarMovs() {
   const { data, error } = await sb.from("movimientos").select("*").eq("hogar_id", S.hogar.id)
     .gte("fecha", desde).lt("fecha", hasta).order("fecha", { ascending:false }).order("created_at", { ascending:false });
   if (error) { $("lista").innerHTML = `<div class="vacio">${esc(errTxt(error))}</div>`; return; }
-  S.movs = data.map(x => ({ ...x, monto: Number(x.monto) }));
+  S.movs = data.map(normMov);
+  const ahCats = S.cats.filter(c => c.grupo === "Ahorro").map(c => c.id);
+  S.ahorroTotal = null;
+  if (ahCats.length) {
+    const r = await sb.from("movimientos").select("tipo,monto,moneda,tipo_cambio,categoria_id").eq("hogar_id", S.hogar.id).in("categoria_id", ahCats);
+    if (!r.error) S.ahorroTotal = r.data.map(normMov).reduce((a, m) => a + (m.tipo === "gasto" ? m.soles : -m.soles), 0);
+  }
   render();
 }
 $("mPrev").onclick = () => { S.mes = new Date(S.mes.getFullYear(), S.mes.getMonth()-1, 1); cargarMovs(); };
@@ -491,10 +507,25 @@ for (const id of ["fTipo","fQuien","fMedio"]) $(id).addEventListener("change", r
 $("fQ").addEventListener("input", renderLista);
 
 function render() { renderSaldo(); renderLista(); renderResumen(); }
+function normMov(x) {
+  const monto = Number(x.monto), tc = x.tipo_cambio == null ? null : Number(x.tipo_cambio);
+  return { ...x, monto, tc, soles: x.moneda === "USD" ? Math.round(monto * (tc || 0) * 100) / 100 : monto };
+}
+const esAhorro = m => catDe(m.categoria_id)?.grupo === "Ahorro";
+function totales(xs) {
+  let inn = 0, out = 0, ah = 0, usd = 0;
+  for (const m of xs) {
+    if (esAhorro(m)) ah += m.tipo === "gasto" ? m.soles : -m.soles;
+    else if (m.tipo === "ingreso") inn += m.soles; else out += m.soles;
+    if (m.moneda === "USD" && m.tipo === "ingreso" && !esAhorro(m)) usd += m.monto;
+  }
+  return { inn, out, ah, usd };
+}
 function renderSaldo() {
-  const inn = S.movs.filter(m => m.tipo === "ingreso").reduce((a, m) => a + m.monto, 0);
-  const out = S.movs.filter(m => m.tipo === "gasto").reduce((a, m) => a + m.monto, 0);
-  $("kIn").textContent = fmt(inn); $("kOut").textContent = fmt(out); $("kBal").textContent = fmt(inn - out);
+  const { inn, out, ah, usd } = totales(S.movs);
+  $("kIn").textContent = fmt(inn); $("kOut").textContent = fmt(out); $("kAh").textContent = fmt(ah);
+  $("kBal").textContent = fmt(inn - out - ah);
+  $("kUsd").textContent = usd ? `· incluye ${dolares.format(usd)} en dólares` : "";
 }
 function filtrados() {
   const t = $("fTipo").value, q = $("fQuien").value, md = $("fMedio").value, s = $("fQ").value.trim().toLowerCase();
@@ -508,7 +539,7 @@ function renderLista() {
   for (const m of xs) { const last = dias[dias.length - 1]; if (last && last.f === m.fecha) last.xs.push(m); else dias.push({ f: m.fecha, xs: [m] }); }
   $("lista").innerHTML = dias.map(({ f, xs }) => {
     const [y, mo, d] = f.split("-").map(Number), fe = new Date(y, mo-1, d);
-    const tot = xs.filter(x => x.tipo === "gasto").reduce((a, x) => a + x.monto, 0);
+    const tot = xs.filter(x => x.tipo === "gasto" && !esAhorro(x)).reduce((a, x) => a + x.soles, 0);
     return `<div class="dia"><span>${DIAS[fe.getDay()]} ${d} de ${MESES[mo-1].toLowerCase()}</span><span>${tot ? "−" + esc(fmt(tot)) : ""}</span></div><div class="grupo-dia">` +
       xs.map(m => {
         const c = catDe(m.categoria_id), md = medioDe(m.medio_pago_id), tm = TIPO_MEDIO[md?.tipo] || TIPO_MEDIO.otro;
@@ -516,7 +547,7 @@ function renderLista() {
         return `<div class="mov" data-id="${esc(m.id)}" role="button" tabindex="0">
           <div class="ic" style="background:${col}22;color:${col}">${esc((c?.grupo || "?").charAt(0))}</div>
           <div class="t">${esc(m.descripcion || c?.nombre || "Sin categoría")}</div>
-          <div class="m ${m.tipo}">${m.tipo === "gasto" ? "−" : "+"}${esc(fmt(m.monto))}</div>
+          <div class="m ${m.tipo}"${esAhorro(m) ? ' style="color:#f59f00"' : ""}>${m.tipo === "gasto" ? "−" : "+"}${esc(fmtM(m.monto, m.moneda))}${m.moneda === "USD" ? `<div class="usd">≈ ${esc(fmt(m.soles))}</div>` : ""}</div>
           <div class="s"><span>${esc(c ? c.nombre : "Sin categoría")}</span>${md ? `<span class="tag"><span class="pt" style="background:${tm[1]}"></span>${esc(md.nombre)}</span>` : ""}${m.cuotas > 1 ? `<span class="tag">${m.cuotas} cuotas</span>` : ""}</div>
           <div class="q">${avatar(m.pagado_por, "s")}</div></div>`;
       }).join("") + "</div>";
@@ -530,12 +561,16 @@ function barras(el, pares, total, colorFn) {
   $(el).innerHTML = pares.map(([n, v], i) => `<div class="hb"><span class="n"><span class="pt" style="background:${colorFn(n, i)}"></span>${esc(n)}</span><span class="v">${esc(fmt(v))} <span class="muted">${total ? Math.round(v / total * 100) : 0}%</span></span>
     <div class="track"><i style="width:${total ? (v / total * 100).toFixed(1) : 0}%;background:${colorFn(n, i)}"></i></div></div>`).join("");
 }
-function sumaPor(xs, key) { const o = {}; for (const m of xs) { const k = key(m); o[k] = (o[k] || 0) + m.monto; } return Object.entries(o).sort((a, b) => b[1] - a[1]); }
+function sumaPor(xs, key) { const o = {}; for (const m of xs) { const k = key(m); o[k] = (o[k] || 0) + m.soles; } return Object.entries(o).sort((a, b) => b[1] - a[1]); }
 function renderResumen() {
-  const g = S.movs.filter(m => m.tipo === "gasto"), tot = g.reduce((a, m) => a + m.monto, 0);
+  const g = S.movs.filter(m => m.tipo === "gasto" && !esAhorro(m)), tot = g.reduce((a, m) => a + m.soles, 0);
+  const T = totales(S.movs), tasa = T.inn ? Math.round(T.ah / T.inn * 100) : 0;
+  $("rAhorro").innerHTML = `<div class="grid2"><div><div class="muted">Este mes</div><div class="num ahorro-big">${esc(fmt(T.ah))}</div><div class="muted">${tasa}% de lo que ganaron</div></div>
+    <div><div class="muted">Total ahorrado</div><div class="num ahorro-big">${S.ahorroTotal == null ? "—" : esc(fmt(S.ahorroTotal))}</div><div class="muted">desde que usan la app</div></div></div>
+    <p class="muted" style="margin:12px 0 0">Para ahorrar, registra un <b>gasto</b> en <b>Ahorro › Depósito a ahorros</b> desde la cuenta de donde sale la plata. Si sacan de los ahorros, registra un <b>ingreso</b> en <b>Ahorro › Retiro de ahorros</b>.</p>`;
   $("rQuien").innerHTML = S.miembros.map(mb => {
-    const pg = g.filter(m => m.pagado_por === mb.user_id).reduce((a, m) => a + m.monto, 0);
-    const rc = S.movs.filter(m => m.tipo === "ingreso" && m.pagado_por === mb.user_id).reduce((a, m) => a + m.monto, 0);
+    const pg = g.filter(m => m.pagado_por === mb.user_id).reduce((a, m) => a + m.soles, 0);
+    const rc = S.movs.filter(m => m.tipo === "ingreso" && !esAhorro(m) && m.pagado_por === mb.user_id).reduce((a, m) => a + m.soles, 0);
     return `<div class="persona">${avatar(mb.user_id, "l")}<div class="nm">${esc(mb.nombre)}</div>
       <div class="num">${esc(fmt(pg))}</div><div class="rc">${tot ? Math.round(pg / tot * 100) : 0}% de los gastos</div>
       <div class="rc" style="color:var(--in);font-weight:700">+${esc(fmt(rc))} ingresos</div></div>`;
@@ -566,7 +601,20 @@ function llenarMediosForm(sel) {
   $("dMedio").value = sel || "";
   cuotasVis();
 }
-function cuotasVis() { $("dCuotasBox").classList.toggle("hidden", !(S.dTipo === "gasto" && medioDe($("dMedio").value)?.tipo === "credito")); }
+function cuotasVis() {
+  const md = medioDe($("dMedio").value), usd = md?.moneda === "USD";
+  $("dCuotasBox").classList.toggle("hidden", !(S.dTipo === "gasto" && md?.tipo === "credito"));
+  $("dTcBox").classList.toggle("hidden", !usd);
+  $("dMontoLbl").textContent = usd ? "Monto (US$)" : "Monto (S/)";
+  if (usd && !$("dTc").value && S.hogar.tipo_cambio) $("dTc").value = Number(S.hogar.tipo_cambio).toFixed(3);
+  tcEq();
+}
+const num = v => Number(String(v).replace(/[^\d.,]/g, "").replace(",", "."));
+function tcEq() {
+  const m = num($("dMonto").value), t = num($("dTc").value);
+  $("dTcEq").textContent = m > 0 && t > 0 ? `Equivale a ${fmt(m * t)}` : "";
+}
+$("dMonto").addEventListener("input", tcEq); $("dTc").addEventListener("input", tcEq);
 $("dMedio").addEventListener("change", () => {
   const t = medioDe($("dMedio").value)?.titular;
   if (t && miembro(t) && t !== S.dQuien) { S.dQuien = t; setSeg("dQuien", t); llenarMediosForm($("dMedio").value); }
@@ -594,7 +642,7 @@ function abrir(m) {
   S.edit = m || null; S.dTipo = m?.tipo || "gasto"; S.dQuien = m?.pagado_por || S.user.id;
   $("dTitulo").textContent = m ? "Editar movimiento" : "Nuevo movimiento";
   setSeg("dTipo", S.dTipo); etiquetasTipo(); quienSeg();
-  $("dMonto").value = m ? m.monto.toFixed(2) : "";
+  $("dMonto").value = m ? m.monto.toFixed(2) : ""; $("dTc").value = m?.tc ? m.tc.toFixed(3) : "";
   const hoy = new Date(), enMes = hoy.getFullYear() === S.mes.getFullYear() && hoy.getMonth() === S.mes.getMonth();
   $("dFecha").value = m?.fecha || (enMes ? ymd(hoy) : ymd(S.mes));
   llenarCatsForm(m?.categoria_id); llenarMediosForm(m?.medio_pago_id);
@@ -606,11 +654,13 @@ $("fab").onclick = () => abrir(null);
 $("dCerrar").onclick = () => $("dlg").close();
 $("fMov").addEventListener("submit", async e => {
   e.preventDefault();
-  const monto = Number($("dMonto").value.replace(/[^\d.,]/g, "").replace(",", "."));
+  const monto = num($("dMonto").value), mdSel = medioDe($("dMedio").value), moneda = mdSel?.moneda === "USD" ? "USD" : "PEN", tc = num($("dTc").value);
   if (!(monto > 0)) return msg("dMsg", "Escribe un monto mayor a 0.", true);
   if (!$("dCat").value) return msg("dMsg", "Elige una categoría.", true);
   const esCred = S.dTipo === "gasto" && medioDe($("dMedio").value)?.tipo === "credito";
+  if (moneda === "USD" && !(tc > 0)) return msg("dMsg", "Escribe el tipo de cambio (cuántos soles vale 1 dólar).", true);
   const row = { hogar_id: S.hogar.id, tipo: S.dTipo, monto: Math.round(monto * 100) / 100, fecha: $("dFecha").value,
+    moneda, tipo_cambio: moneda === "USD" ? Math.round(tc * 10000) / 10000 : null,
     categoria_id: $("dCat").value, medio_pago_id: $("dMedio").value || null, pagado_por: S.dQuien,
     cuotas: esCred ? Math.min(48, Math.max(1, parseInt($("dCuotas").value) || 1)) : 1, descripcion: $("dDesc").value.trim() || null };
   $("dGuardar").disabled = true; msg("dMsg", "Guardando…");
@@ -618,6 +668,7 @@ $("fMov").addEventListener("submit", async e => {
   $("dGuardar").disabled = false;
   if (error) return msg("dMsg", errTxt(error), true);
   $("dlg").close();
+  if (moneda === "USD" && Number(S.hogar.tipo_cambio) !== row.tipo_cambio) { S.hogar.tipo_cambio = row.tipo_cambio; sb.from("hogares").update({ tipo_cambio: row.tipo_cambio }).eq("id", S.hogar.id).then(() => {}); }
   const [y, mo] = row.fecha.split("-").map(Number); S.mes = new Date(y, mo-1, 1);
   cargarMovs();
 });
@@ -648,7 +699,7 @@ function renderAjustes() {
   $("ajMiNombre").value = miembro(S.user.id)?.nombre || "";
   $("ajMedios").innerHTML = S.medios.filter(m => m.activo).map(m => { const t = TIPO_MEDIO[m.tipo] || TIPO_MEDIO.otro;
     const ops = '<option value="">Compartido</option>' + S.miembros.map(mb => `<option value="${esc(mb.user_id)}"${mb.user_id === m.titular ? " selected" : ""}>De ${esc(mb.nombre)}</option>`).join("");
-    return `<div class="item"><span style="flex:1"><span class="pt" style="background:${t[1]}"></span> ${esc(m.nombre)}<br><span class="muted">${t[0]}</span></span>
+    return `<div class="item"><span style="flex:1"><span class="pt" style="background:${t[1]}"></span> ${esc(m.nombre)}<br><span class="muted">${t[0]}${m.moneda === "USD" ? " · en dólares" : ""}</span></span>
       <select class="tit" data-medio="${esc(m.id)}" aria-label="Titular de ${esc(m.nombre)}" style="width:auto;min-height:40px;font-size:14px;padding:6px 8px">${ops}</select>
       <button class="x" data-medio="${esc(m.id)}" type="button">Quitar</button></div>`; }).join("");
   $("ajEmail").textContent = S.user.email || "";
@@ -673,7 +724,7 @@ $("ncAdd").onclick = async () => {
 };
 $("nmAdd").onclick = async () => {
   const nombre = $("nmNombre").value.trim(); if (!nombre) return msg("ajMsg", "Escribe el nombre del medio de pago.", true);
-  const { data, error } = await sb.from("medios_pago").insert({ hogar_id: S.hogar.id, nombre, tipo: $("nmTipo").value, titular: $("nmTitular").value || null, orden: 50 }).select().single();
+  const { data, error } = await sb.from("medios_pago").insert({ hogar_id: S.hogar.id, nombre, tipo: $("nmTipo").value, moneda: $("nmMoneda").value, titular: $("nmTitular").value || null, orden: 50 }).select().single();
   if (error) return msg("ajMsg", errTxt(error), true);
   S.medios.push(data); $("nmNombre").value = ""; renderAjustes(); llenarSelects(); msg("ajMsg", "Medio de pago agregado.");
 };
@@ -702,9 +753,9 @@ $("ajCambiaPass").onclick = async () => {
 };
 $("ajCsv").onclick = () => {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const filas = [["Fecha","Tipo","Monto","Grupo","Categoría","Medio de pago","Quién","Cuotas","Descripción"]].concat(
+  const filas = [["Fecha","Tipo","Monto","Moneda","Tipo de cambio","Monto en soles","Grupo","Categoría","Medio de pago","Quién","Cuotas","Descripción"]].concat(
     S.movs.map(m => { const c = catDe(m.categoria_id);
-      return [m.fecha, m.tipo, m.monto.toFixed(2), c?.grupo, c?.nombre, medioDe(m.medio_pago_id)?.nombre, nombreDe(m.pagado_por), m.cuotas, m.descripcion]; }));
+      return [m.fecha, m.tipo, m.monto.toFixed(2), m.moneda, m.tc ?? "", m.soles.toFixed(2), c?.grupo, c?.nombre, medioDe(m.medio_pago_id)?.nombre, nombreDe(m.pagado_por), m.cuotas, m.descripcion]; }));
   const blob = new Blob(["﻿" + filas.map(f => f.map(q).join(";")).join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = `finanzas-${S.mes.getFullYear()}-${pad(S.mes.getMonth()+1)}.csv`; a.click();
