@@ -79,6 +79,11 @@ label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:14px
 .chip{background:rgba(255,255,255,.14);backdrop-filter:blur(10px);border-radius:16px;padding:10px 12px}
 .chip .t{font-size:13px;opacity:.85;display:flex;align-items:center;gap:6px}
 .chip .num{font-size:clamp(14px,4.1vw,20px);white-space:nowrap}
+.chip .t small{opacity:.8}
+.flujo h3{font-size:14px;color:var(--mute);margin:16px 0 2px;text-transform:none}
+.flujo h3:first-child{margin-top:0}
+.flujo .ln.sub span:first-child{padding-left:14px;color:var(--mute)}
+.flujo .ln.tot{border-bottom:0;font-weight:800}
 .usd{font-size:12px;color:var(--mute);font-weight:600;text-align:right;white-space:nowrap}
 .ahorro-big{font-size:clamp(22px,6vw,34px);color:var(--gold);white-space:nowrap}
 .pt{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
@@ -213,9 +218,11 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
         <div class="mes"><button id="mPrev" aria-label="Mes anterior">‹</button><span id="mLbl"></span><button id="mNext" aria-label="Mes siguiente">›</button></div>
         <div class="personas" id="hPer"></div>
       </div>
-      <div class="lbl" id="kLbl">Balance del mes</div>
+      <div class="lbl" id="kLbl">Les queda libre</div>
       <div class="big num" id="kBal">S/ 0.00</div>
-      <div class="chips">
+      <div class="lbl" id="kSub" style="margin-top:6px"></div>
+      <div class="lbl" style="margin-top:14px">En el mes</div>
+      <div class="chips" style="margin-top:6px">
         <div class="chip"><div class="t"><span class="pt" style="background:#2fd18a"></span>Ingresos</div><div class="num" id="kIn">S/ 0.00</div></div>
         <div class="chip"><div class="t"><span class="pt" style="background:#ff6b5e"></span>Gastos</div><div class="num" id="kOut">S/ 0.00</div></div>
         <div class="chip"><div class="t"><span class="pt" style="background:#f59f00"></span>Ahorro</div><div class="num" id="kAh">S/ 0.00</div></div>
@@ -621,11 +628,46 @@ for (const id of ["fTipo","fMedio"]) $(id).addEventListener("change", renderList
 $("fQ").addEventListener("input", renderLista);
 
 function render() { renderSaldo(); renderLista(); renderCuentas(); renderResumen(); }
+function palabras() {
+  return S.persona ? { tenia: "Tenías", queda: "Te queda", gasto: "Gastaste", tus: "tus", pagaste: "Pagaste" }
+                   : { tenia: "Tenían", queda: "Les queda", gasto: "Gastaron", tus: "sus", pagaron: "Pagaron", pagaste: "Pagaron" };
+}
+function plata() {
+  const [a, b] = rango(), ini = balances(a), end = balances(b), hoy = balances(null);
+  const cuentas = S.medios.filter(m => esCuenta(m) && medioDePersona(m) && (m.activo || Math.abs(hoy.saldo[m.id] || 0) > 0.004));
+  const tarjetas = S.medios.filter(m => esTarjeta(m) && medioDePersona(m) && (m.activo || Math.abs(hoy.deuda[m.id] || 0) > 0.004));
+  const ids = new Set(cuentas.map(c => c.id));
+  const suma = (bal, list) => list.reduce((s, c) => s + aSoles(bal[c.id] || 0, c.moneda), 0);
+  const tenia0 = suma(ini.saldo, cuentas), queda = suma(end.saldo, cuentas);
+  let entro = 0, ajustes = 0, pagosT = 0;
+  for (const m of S.todos) {
+    if (m.fecha < a || m.fecha >= b) continue;
+    const md = medioDe(m.medio_pago_id);
+    if (m.tipo === "ingreso") { const c = cuentaDe(md); if (c && ids.has(c.id)) { const v = aSoles(conv(m, c.moneda), c.moneda); if (esSaldo(m)) ajustes += v; else entro += v; } }
+    else if (m.tipo === "gasto" && esSaldo(m)) { const c = cuentaDe(md); if (c && ids.has(c.id)) ajustes -= aSoles(conv(m, c.moneda), c.moneda); }
+    else if (m.tipo === "transferencia") {
+      const o = cuentaDe(md), dm = medioDe(m.destino_id), d = cuentaDe(dm);
+      if (d && ids.has(d.id) && !(o && ids.has(o.id))) entro += aSoles(conv(m, d.moneda), d.moneda);
+      if (o && ids.has(o.id) && esTarjeta(dm)) pagosT += aSoles(conv(m, o.moneda), o.moneda);
+    }
+  }
+  const tenia = tenia0 + ajustes, salio = tenia + entro - queda;
+  const deuda = tarjetas.reduce((s, t) => s + Math.max(0, aSoles(end.deuda[t.id] || 0, t.moneda)), 0);
+  const g = delMes().filter(m => m.tipo === "gasto" && !esAhorro(m) && !esSaldo(m));
+  const conTarjeta = g.filter(m => esTarjeta(medioDe(m.medio_pago_id)));
+  const sumS = xs => xs.reduce((s, m) => s + m.soles, 0);
+  return { a, b, end, hoy, cuentas, tarjetas, tenia, ajustes, entro, pagosT, salidaGastos: salio - pagosT, queda, deuda,
+    gTotal: sumS(g), gTarjeta: sumS(conTarjeta), gOtros: sumS(g) - sumS(conTarjeta), gPend: conTarjeta.reduce((s, m) => s + (S.pend[m.id] || 0), 0) };
+}
 function renderSaldo() {
-  const { inn, out, ah, usd } = totales(delMes());
+  const { inn, out, ah, usd } = totales(delMes()), P = plata(), w = palabras();
+  const hoyMes = new Date(now.getFullYear(), now.getMonth(), 1), pasado = S.mes < hoyMes;
   $("kIn").textContent = fmt(inn); $("kOut").textContent = fmt(out); $("kAh").textContent = fmt(ah);
-  $("kBal").textContent = fmt(inn - out - ah);
-  $("kLbl").textContent = `Balance del mes${S.persona ? " de " + nombreDe(S.persona) : ""}${usd ? " · incluye " + dolares.format(usd) + " en dólares" : ""}`;
+  const libre = P.queda - P.deuda;
+  $("kBal").textContent = fmt(libre);
+  const quien = S.persona ? `A ${nombreDe(S.persona)} le ${pasado ? "quedó" : "queda"}` : `Les ${pasado ? "quedó" : "queda"}`;
+  $("kLbl").textContent = `${quien} libre${pasado ? " al cierre de " + MESES[S.mes.getMonth()].toLowerCase() : ""}`;
+  $("kSub").textContent = `${fmt(P.queda)} en cuentas · ${fmt(P.deuda)} por pagar en tarjetas${usd ? " · entraron " + dolares.format(usd) : ""}`;
 }
 
 // ---------- Lista ----------
@@ -674,39 +716,23 @@ function sigla(md, def) {
   return x ? x[x.length - 1].slice(0, 4).toUpperCase() : def.slice(0, 3);
 }
 function renderCuentas() {
-  const [a, b] = rango(), ini = balances(a), end = balances(b), hoy = balances(null);
-  const quien = S.persona ? nombreDe(S.persona) : "los dos";
-  $("cTit").textContent = S.persona ? `La plata de ${quien}` : "La plata de los dos";
-  const cuentas = S.medios.filter(m => esCuenta(m) && medioDePersona(m) && (m.activo || Math.abs(hoy.saldo[m.id] || 0) > 0.004));
-  const tarjetas = S.medios.filter(m => esTarjeta(m) && medioDePersona(m) && (m.activo || Math.abs(hoy.deuda[m.id] || 0) > 0.004));
-  const ids = new Set(cuentas.map(c => c.id));
-  const suma = (bal, list) => list.reduce((s, c) => s + aSoles(bal[c.id] || 0, c.moneda), 0);
-  const tenia = suma(ini.saldo, cuentas), queda = suma(end.saldo, cuentas);
-  let entro = 0, ajustes = 0, pagosT = 0;
-  for (const m of S.todos) {
-    if (m.fecha < a || m.fecha >= b) continue;
-    const md = medioDe(m.medio_pago_id);
-    if (m.tipo === "ingreso") { const c = cuentaDe(md); if (c && ids.has(c.id)) { const v = aSoles(conv(m, c.moneda), c.moneda); if (esSaldo(m)) ajustes += v; else entro += v; } }
-    else if (m.tipo === "gasto" && esSaldo(m)) { const c = cuentaDe(md); if (c && ids.has(c.id)) ajustes -= aSoles(conv(m, c.moneda), c.moneda); }
-    else if (m.tipo === "transferencia") {
-      const o = cuentaDe(md), dm = medioDe(m.destino_id), d = cuentaDe(dm);
-      if (d && ids.has(d.id) && !(o && ids.has(o.id))) entro += aSoles(conv(m, d.moneda), d.moneda);
-      if (o && ids.has(o.id) && esTarjeta(dm)) pagosT += aSoles(conv(m, o.moneda), o.moneda);
-    }
-  }
-  const salio = tenia + entro + ajustes - queda;
-  const deuda = tarjetas.reduce((s, t) => s + Math.max(0, aSoles(end.deuda[t.id] || 0, t.moneda)), 0);
-  const f1 = `1 de ${MESES[S.mes.getMonth()].toLowerCase()}`;
+  const P = plata(), w = palabras(), { cuentas, tarjetas, hoy, end } = P;
+  $("cTit").textContent = S.persona ? `La plata de ${nombreDe(S.persona)}` : "La plata de los dos";
+  const mes = MESES[S.mes.getMonth()].toLowerCase(), L = (t, v, c = "", cls = "") => `<div class="ln ${cls}"><span>${t}</span><span${c ? ` style="color:${c}"` : ""}>${v}</span></div>`;
   $("cFlujo").innerHTML = `<div class="flujo">
-    <div class="ln"><span>Tenían al ${f1}</span><span>${esc(fmt(tenia))}</span></div>
-    <div class="ln"><span>Entró</span><span style="color:var(--in)">+${esc(fmt(entro))}</span></div>
-    <div class="ln"><span>Salió de sus cuentas<small>Gastos con débito, Yape, Plin o efectivo${pagosT ? `, y ${esc(fmt(pagosT))} en pagos de tarjeta` : ""}</small></span><span style="color:var(--out)">−${esc(fmt(salio))}</span></div>
-    ${Math.abs(ajustes) > 0.004 ? `<div class="ln"><span>Saldos iniciales y ajustes</span><span>${ajustes >= 0 ? "+" : "−"}${esc(fmt(Math.abs(ajustes)))}</span></div>` : ""}
+    <h3>${w.gasto} en ${mes}</h3>
+    ${L("Con Yape, Plin, débito o efectivo", esc(fmt(P.gOtros)), "", "sub")}
+    ${L(`Con tarjeta de crédito${P.gPend > 0.004 ? `<small>${esc(fmt(P.gPend))} todavía por pagar</small>` : P.gTarjeta ? "<small>ya pagado</small>" : ""}`, esc(fmt(P.gTarjeta)), "", "sub")}
+    ${L("Total", esc(fmt(P.gTotal)), "var(--out)", "tot")}
+    <h3>Movimiento de ${w.tus} cuentas</h3>
+    ${L(`${w.tenia} al 1 de ${mes}${Math.abs(P.ajustes) > 0.004 ? "<small>incluye saldo inicial o ajustes</small>" : ""}`, esc(fmt(P.tenia)))}
+    ${L("Entró", "+" + esc(fmt(P.entro)), "var(--in)")}
+    ${L("Gastos con Yape, Plin, débito o efectivo", "−" + esc(fmt(P.salidaGastos)), "var(--out)")}
+    ${P.pagosT > 0.004 ? L(`${w.pagaste} tarjetas de crédito`, "−" + esc(fmt(P.pagosT)), "var(--out)") : ""}
   </div>
-  <div class="queda"><span style="font-weight:800">Les queda</span><span class="num">${esc(fmt(queda))}</span></div>
-  <div class="libre"><span>Por pagar en tarjetas<br><b>Libre de verdad</b></span><span style="text-align:right"><span style="color:var(--out);font-weight:700">−${esc(fmt(deuda))}</span><br><span class="num" style="color:${queda - deuda < 0 ? "var(--out)" : "var(--in)"}">${esc(fmt(queda - deuda))}</span></span></div>
-  ${tcHogar() || !cuentas.some(c => c.moneda === "USD" && Math.abs(end.saldo[c.id] || 0) > 0.004) ? "" : '<p class="muted">Registra un movimiento en dólares con su tipo de cambio para sumar la cuenta en dólares.</p>'}`
-    .replace(/Tenían|Les queda/g, w => S.persona ? (w === "Tenían" ? "Tenías" : "Te queda") : w).replace("Salió de sus cuentas", S.persona ? "Salió de tus cuentas" : "Salió de sus cuentas");
+  <div class="queda"><span style="font-weight:800">${w.queda} en cuentas</span><span class="num">${esc(fmt(P.queda))}</span></div>
+  <div class="libre"><span>Por pagar en tarjetas<br><b>Libre de verdad</b></span><span style="text-align:right"><span style="color:var(--out);font-weight:700">−${esc(fmt(P.deuda))}</span><br><span class="num" style="color:${P.queda - P.deuda < 0 ? "var(--out)" : "var(--in)"}">${esc(fmt(P.queda - P.deuda))}</span></span></div>
+  ${tcHogar() || !cuentas.some(c => c.moneda === "USD" && Math.abs(end.saldo[c.id] || 0) > 0.004) ? "" : '<p class="muted">Registra un movimiento en dólares con su tipo de cambio para sumar la cuenta en dólares.</p>'}`;
   $("cCuentas").innerHTML = cuentas.length ? cuentas.map(c => { const v = hoy.saldo[c.id] || 0, t = TIPO_MEDIO[c.tipo] || TIPO_MEDIO.otro;
     return `<div class="cta"><span class="bi" style="background:${t[1]}">${esc(sigla(c, t[0]))}</span>
       <span><div class="nm">${esc(c.nombre)}</div><div class="sb">${t[0]}${c.moneda === "USD" ? " en dólares" : ""}${c.titular ? "" : " · compartido"}</div></span>
