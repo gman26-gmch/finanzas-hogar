@@ -244,6 +244,11 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
       <div class="card"><h2 id="cTit">La plata de los dos</h2><div id="cFlujo"></div></div>
       <div class="card"><h2>Cuentas</h2><div id="cCuentas"></div>
         <p class="muted" style="margin:12px 0 0">¿El saldo no coincide con tu banco? Toca <b>Ajustar</b> y escribe lo que ves en tu app del banco. Si sacas plata del cajero, registra una <b>transferencia</b> de tu cuenta a <b>Efectivo</b>.</p></div>
+      <div class="card"><h2>Por cobrar</h2>
+        <p class="muted" style="margin-top:0">Préstamos y gastos del trabajo que te van a devolver. No cuentan como gasto tuyo.</p>
+        <div id="cCobrar"></div>
+        <div class="row" style="margin-top:12px"><input id="ncoNombre" placeholder="Ej. Mamá de Sara, un amigo, la empresa…" style="flex:1 1 200px" aria-label="Nombre de quién te debe"><select id="ncoTit" style="flex:0 1 150px;width:auto" aria-label="De quién es"></select><button class="btn" id="ncoAdd" type="button">Agregar</button></div>
+      </div>
       <div class="card"><h2>Tarjetas de crédito</h2><div id="cTarjetas"></div>
         <p class="muted" style="margin:12px 0 0">Lo que compras con tarjeta queda <b>por pagar</b> y no sale de tu plata hasta que la pagas. Paga antes del día límite para que no te cobren intereses ni seguro de desgravamen.</p></div>
       <div class="card"><h2>¿A dónde te llega la plata?</h2>
@@ -343,7 +348,7 @@ dialog::backdrop{background:rgba(5,22,18,.55)}
   <div id="dCatBox"><label for="dCat">Categoría</label><select id="dCat"></select></div>
   <label for="dMedio" id="dMedioLbl">¿Con qué pagaste?</label><select id="dMedio"></select>
   <div class="hint" id="dHint"></div>
-  <div id="dDestBox" class="hidden"><label for="dDest">Hacia (cuenta o tarjeta que pagas)</label><select id="dDest"></select></div>
+  <div id="dDestBox" class="hidden"><label for="dDest">Hacia</label><select id="dDest"></select></div>
   <div id="dTcBox" class="hidden"><label for="dTc">Tipo de cambio (S/ por US$)</label><input id="dTc" inputmode="decimal" placeholder="El del día" autocomplete="off"><div class="hint" id="dTcEq"></div></div>
   <div class="grid2">
     <div><label for="dFecha">Fecha</label><input id="dFecha" type="date" required></div>
@@ -383,7 +388,7 @@ const r2 = n => Math.round((n || 0) * 100) / 100;
 const num = v => Number(String(v).replace(/[^\d.,-]/g, "").replace(",", "."));
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-const TIPO_MEDIO = {credito:["Crédito","#4263eb"],debito:["Cuenta","#0b7285"],yape:["Yape","#862e9c"],plin:["Plin","#0ca678"],efectivo:["Efectivo","#e8890c"],ahorro:["Ahorros","#f59f00"],regalo:["Regalo","#d6336c"],otro:["Otro","#868e96"]};
+const TIPO_MEDIO = {credito:["Crédito","#4263eb"],debito:["Cuenta","#0b7285"],yape:["Yape","#862e9c"],plin:["Plin","#0ca678"],efectivo:["Efectivo","#e8890c"],ahorro:["Ahorros","#f59f00"],cobrar:["Por cobrar","#c2255c"],regalo:["Regalo","#d6336c"],otro:["Otro","#868e96"]};
 const COLOR_GRUPO = {"Vivienda":"#4263eb","Alimentación":"#e8890c","Transporte":"#0b7285","Salud":"#e5483b","Hogar":"#5c940d","Personal":"#d6336c","Entretenimiento":"#862e9c","Educación":"#1971c2","Finanzas":"#495057","Otros":"#868e96","Trabajo":"#12a86a","Extras":"#2fb380","Saldos":"#868e96"};
 const PALETA = ["#12a86a","#e5483b","#4263eb","#e8890c","#862e9c","#0b7285","#d6336c","#5c940d","#1971c2","#868e96"];
 const colorGrupo = (g, i) => g === "Ahorro" ? "#f59f00" : (COLOR_GRUPO[g] || PALETA[(i || 0) % PALETA.length]);
@@ -410,7 +415,8 @@ const medioDe = id => S.medios.find(m => m.id === id);
 const errTxt = e => (e?.message || String(e)).replace("Invalid login credentials","Correo o contraseña incorrectos").replace("User already registered","Ese correo ya tiene cuenta; elige Ingresar");
 const esCuenta = md => !!md && CUENTA_T.includes(md.tipo);
 const esTarjeta = md => md?.tipo === "credito";
-const cuentaDe = md => !md ? null : esCuenta(md) ? md : (md.cuenta_id ? medioDe(md.cuenta_id) || null : null);
+const esCobrar = md => md?.tipo === "cobrar";
+const cuentaDe = md => !md ? null : (esCuenta(md) || esCobrar(md)) ? md : (md.cuenta_id ? medioDe(md.cuenta_id) || null : null);
 const esSaldo = m => catDe(m.categoria_id)?.grupo === "Saldos";
 const esAhorro = m => catDe(m.categoria_id)?.grupo === "Ahorro";
 const tcHogar = () => Number(S.hogar?.tipo_cambio) || 0;
@@ -572,7 +578,7 @@ function balances(hasta) {
     } else if (m.tipo === "gasto") {
       if (esTarjeta(md)) add(deuda, md.id, conv(m, md.moneda)); else { const c = cuentaDe(md); if (c) add(saldo, c.id, -conv(m, c.moneda)); }
     } else {
-      const o = cuentaDe(md); if (o) add(saldo, o.id, -conv(m, o.moneda));
+      const o = cuentaDe(md); if (o) add(saldo, o.id, -conv(m, o.moneda)); else if (esTarjeta(md)) add(deuda, md.id, conv(m, md.moneda));
       const d = medioDe(m.destino_id);
       if (esTarjeta(d)) add(deuda, d.id, -conv(m, d.moneda)); else { const dc = cuentaDe(d); if (dc) add(saldo, dc.id, conv(m, dc.moneda)); }
     }
@@ -584,7 +590,7 @@ function estadoTarjetas() {
   for (const card of S.medios.filter(esTarjeta)) {
     let pagado = S.todos.filter(m => (m.tipo === "transferencia" && m.destino_id === card.id) || (m.tipo === "ingreso" && m.medio_pago_id === card.id))
       .reduce((a, m) => a + conv(m, card.moneda), 0);
-    for (const c of S.todos.filter(m => m.tipo === "gasto" && m.medio_pago_id === card.id)) {
+    for (const c of S.todos.filter(m => (m.tipo === "gasto" || m.tipo === "transferencia") && m.medio_pago_id === card.id)) {
       const v = conv(c, card.moneda), p = Math.min(v, Math.max(0, pagado)); pagado -= p; S.pend[c.id] = r2(v - p);
     }
   }
@@ -622,6 +628,7 @@ function llenarSelects() {
   $("nmCuenta").innerHTML = '<option value="">Se descuenta de… (elige la cuenta)</option>' + ctas.map(m => `<option value="${esc(m.id)}">Se descuenta de ${esc(m.nombre)}</option>`).join("");
   const me = miembro(S.user.id), opc = '<option value="">—</option>' + ctas.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join("");
   $("cSueldo").innerHTML = opc; $("cTransf").innerHTML = opc;
+  $("ncoTit").innerHTML = S.miembros.map(m => `<option value="${esc(m.user_id)}"${m.user_id === S.user.id ? " selected" : ""}>Le debe a ${esc(m.nombre)}</option>`).join("");
   $("cSueldo").value = me?.cuenta_sueldo || ""; $("cTransf").value = me?.cuenta_transfer || "";
 }
 for (const id of ["fTipo","fMedio"]) $(id).addEventListener("change", renderLista);
@@ -639,7 +646,7 @@ function plata() {
   const ids = new Set(cuentas.map(c => c.id));
   const suma = (bal, list) => list.reduce((s, c) => s + aSoles(bal[c.id] || 0, c.moneda), 0);
   const tenia0 = suma(ini.saldo, cuentas), queda = suma(end.saldo, cuentas);
-  let entro = 0, ajustes = 0, pagosT = 0;
+  let entro = 0, ajustes = 0, pagosT = 0, prestado = 0, devuelto = 0;
   for (const m of S.todos) {
     if (m.fecha < a || m.fecha >= b) continue;
     const md = medioDe(m.medio_pago_id);
@@ -647,16 +654,20 @@ function plata() {
     else if (m.tipo === "gasto" && esSaldo(m)) { const c = cuentaDe(md); if (c && ids.has(c.id)) ajustes -= aSoles(conv(m, c.moneda), c.moneda); }
     else if (m.tipo === "transferencia") {
       const o = cuentaDe(md), dm = medioDe(m.destino_id), d = cuentaDe(dm);
-      if (d && ids.has(d.id) && !(o && ids.has(o.id))) entro += aSoles(conv(m, d.moneda), d.moneda);
-      if (o && ids.has(o.id) && esTarjeta(dm)) pagosT += aSoles(conv(m, o.moneda), o.moneda);
+      const oIn = o && ids.has(o.id), dIn = d && ids.has(d.id);
+      if (dIn && !oIn) { const v = aSoles(conv(m, d.moneda), d.moneda); if (esCobrar(md)) devuelto += v; else entro += v; }
+      if (oIn && esTarjeta(dm)) pagosT += aSoles(conv(m, o.moneda), o.moneda);
+      if (oIn && esCobrar(dm)) prestado += aSoles(conv(m, o.moneda), o.moneda);
     }
   }
-  const tenia = tenia0 + ajustes, salio = tenia + entro - queda;
+  const tenia = tenia0 + ajustes, salio = tenia + entro + devuelto - queda;
   const deuda = tarjetas.reduce((s, t) => s + Math.max(0, aSoles(end.deuda[t.id] || 0, t.moneda)), 0);
+  const cobrar = S.medios.filter(m => esCobrar(m) && medioDePersona(m) && (m.activo || Math.abs(hoy.saldo[m.id] || 0) > 0.004));
+  const porCobrar = cobrar.reduce((s, c) => s + Math.max(0, aSoles(end.saldo[c.id] || 0, c.moneda)), 0);
   const g = delMes().filter(m => m.tipo === "gasto" && !esAhorro(m) && !esSaldo(m));
   const conTarjeta = g.filter(m => esTarjeta(medioDe(m.medio_pago_id)));
   const sumS = xs => xs.reduce((s, m) => s + m.soles, 0);
-  return { a, b, end, hoy, cuentas, tarjetas, tenia, ajustes, entro, pagosT, salidaGastos: salio - pagosT, queda, deuda,
+  return { a, b, end, hoy, cuentas, tarjetas, tenia, ajustes, entro, pagosT, salidaGastos: salio - pagosT - prestado, prestado, devuelto, cobrar, porCobrar, queda, deuda,
     gTotal: sumS(g), gTarjeta: sumS(conTarjeta), gOtros: sumS(g) - sumS(conTarjeta), gPend: conTarjeta.reduce((s, m) => s + (S.pend[m.id] || 0), 0) };
 }
 function renderSaldo() {
@@ -667,7 +678,7 @@ function renderSaldo() {
   $("kBal").textContent = fmt(libre);
   const quien = S.persona ? `A ${nombreDe(S.persona)} le ${pasado ? "quedó" : "queda"}` : `Les ${pasado ? "quedó" : "queda"}`;
   $("kLbl").textContent = `${quien} libre${pasado ? " al cierre de " + MESES[S.mes.getMonth()].toLowerCase() : ""}`;
-  $("kSub").textContent = `${fmt(P.queda)} en cuentas · ${fmt(P.deuda)} por pagar en tarjetas${usd ? " · entraron " + dolares.format(usd) : ""}`;
+  $("kSub").textContent = `${fmt(P.queda)} en cuentas · ${fmt(P.deuda)} por pagar en tarjetas${P.porCobrar > 0.004 ? " · " + fmt(P.porCobrar) + " por cobrar" : ""}${usd ? " · entraron " + dolares.format(usd) : ""}`;
 }
 
 // ---------- Lista ----------
@@ -687,10 +698,10 @@ function renderLista() {
 function filaMov(m) {
   const c = catDe(m.categoria_id), md = medioDe(m.medio_pago_id), tm = TIPO_MEDIO[md?.tipo] || TIPO_MEDIO.otro, sal = esSaldo(m);
   if (m.tipo === "transferencia") {
-    const d = medioDe(m.destino_id), pago = esTarjeta(d);
+    const d = medioDe(m.destino_id), pago = esTarjeta(d), presta = esCobrar(d), devuelve = esCobrar(md);
     return `<div class="mov" data-id="${esc(m.id)}" role="button" tabindex="0">
-      <div class="ic" style="background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)">${pago ? "✓" : "⇄"}</div>
-      <div class="t">${esc(m.descripcion || (pago ? "Pago de tarjeta" : "Transferencia"))}</div>
+      <div class="ic" style="background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)">${pago ? "✓" : presta ? "↗" : devuelve ? "↙" : "⇄"}</div>
+      <div class="t">${esc(m.descripcion || (pago ? "Pago de tarjeta" : presta ? "Préstamo / por cobrar" : devuelve ? "Te devolvieron" : "Transferencia"))}</div>
       <div class="m transferencia">${esc(fmtM(m.monto, m.moneda))}</div>
       <div class="s"><span>${esc(md?.nombre || "?")} → ${esc(d?.nombre || "?")}</span></div>
       <div class="q">${avatar(m.pagado_por, "s")}</div></div>`;
@@ -729,6 +740,8 @@ function renderCuentas() {
     ${L("Entró", "+" + esc(fmt(P.entro)), "var(--in)")}
     ${L("Gastos con Yape, Plin, débito o efectivo", "−" + esc(fmt(P.salidaGastos)), "var(--out)")}
     ${P.pagosT > 0.004 ? L(`${w.pagaste} tarjetas de crédito`, "−" + esc(fmt(P.pagosT)), "var(--out)") : ""}
+    ${P.prestado > 0.004 ? L(`${S.persona ? "Prestaste o adelantaste" : "Prestaron o adelantaron"}<small>queda por cobrar, no es gasto</small>`, "−" + esc(fmt(P.prestado)), "var(--out)") : ""}
+    ${P.devuelto > 0.004 ? L(`${S.persona ? "Te devolvieron" : "Les devolvieron"}`, "+" + esc(fmt(P.devuelto)), "var(--in)") : ""}
   </div>
   <div class="queda"><span style="font-weight:800">${w.queda} en cuentas</span><span class="num">${esc(fmt(P.queda))}</span></div>
   <div class="libre"><span>Por pagar en tarjetas<br><b>Libre de verdad</b></span><span style="text-align:right"><span style="color:var(--out);font-weight:700">−${esc(fmt(P.deuda))}</span><br><span class="num" style="color:${P.queda - P.deuda < 0 ? "var(--out)" : "var(--in)"}">${esc(fmt(P.queda - P.deuda))}</span></span></div>
@@ -739,6 +752,15 @@ function renderCuentas() {
       <span class="vl" style="${v < 0 ? "color:var(--out)" : ""}">${esc(fmtM(v, c.moneda))}${c.moneda === "USD" && tcHogar() ? `<div class="usd">≈ ${esc(fmt(v * tcHogar()))}</div>` : ""}</span>
       <div class="acc"><button class="btn sm" type="button" data-aj="${esc(c.id)}">Ajustar</button><button class="btn sm" type="button" data-tr="${esc(c.id)}">Transferir</button></div></div>`; }).join("")
     : '<p class="muted">No hay cuentas.</p>';
+  $("cCobrar").innerHTML = P.cobrar.length ? P.cobrar.map(c => {
+    const v = hoy.saldo[c.id] || 0, ini = (c.nombre.split(/[\s(·]+/)[0] || "?").slice(0, 4).toUpperCase();
+    const ult = S.todos.filter(m => m.tipo === "transferencia" && (m.destino_id === c.id || m.medio_pago_id === c.id)).slice(-4).reverse();
+    return `<div class="cta"><span class="bi" style="background:#c2255c">${esc(ini || "?")}</span>
+      <span><div class="nm">${esc(c.nombre)}</div><div class="sb">${v > 0.004 ? (c.titular ? "Le debe a " + esc(nombreDe(c.titular)) : "Les debe") : v < -0.004 ? "Le deben a él/ella" : "Al día"}</div></span>
+      <span class="vl" style="color:${v > 0.004 ? "#c2255c" : "var(--mute)"}">${esc(fmtM(Math.abs(v), c.moneda))}</span>
+      <div class="acc"><button class="btn sm" type="button" data-pr="${esc(c.id)}">Prestar / adelantar</button>${v > 0.004 ? `<button class="btn sm pri" type="button" data-dv="${esc(c.id)}">Me devolvió</button>` : ""}</div>
+      ${ult.length ? `<div class="pends">${ult.map(m => { const sale = m.destino_id === c.id; return `<div class="p"><span>${esc(m.descripcion || (sale ? "Préstamo / adelanto" : "Devolución"))} <span class="muted">· ${esc(m.fecha.slice(8))}/${esc(m.fecha.slice(5, 7))}</span></span><span class="num" style="color:${sale ? "#c2255c" : "var(--in)"}">${sale ? "+" : "−"}${esc(fmtM(m.monto, m.moneda))}</span><span></span></div>`; }).join("")}</div>` : ""}</div>`;
+  }).join("") : '<p class="muted">Nadie te debe nada.</p>';
   const hoyD = new Date();
   $("cTarjetas").innerHTML = tarjetas.length ? tarjetas.map(t => {
     const d = hoy.deuda[t.id] || 0, pend = S.todos.filter(m => m.tipo === "gasto" && m.medio_pago_id === t.id && S.pend[m.id] > 0).reverse();
@@ -756,6 +778,10 @@ function renderCuentas() {
 $("tCtas").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.aj) abrirAjuste(b.dataset.aj);
+  else if (b.dataset.pr) { const c = medioDe(b.dataset.pr); abrir(null, { tipo: "transferencia", destino: c.id, quien: c.titular || S.user.id, titulo: "Prestar o adelantar" }); }
+  else if (b.dataset.dv) { const c = medioDe(b.dataset.dv), q = c.titular || S.user.id, debe = balances(null).saldo[c.id] || 0;
+    abrir(null, { tipo: "transferencia", origen: c.id, destino: miembro(q)?.cuenta_transfer || "", quien: q, monto: r2(debe), titulo: "Me devolvieron", desc: "Devolución de " + c.nombre }); }
+  else if (b.id === "ncoAdd") agregarCobrar();
   else if (b.dataset.tr) { const c = medioDe(b.dataset.tr); abrir(null, { tipo: "transferencia", origen: c.id, quien: c.titular || S.user.id }); }
   else if (b.dataset.pt) { const t = medioDe(b.dataset.pt), d = balances(null).deuda[t.id] || 0;
     abrir(null, { tipo: "transferencia", destino: t.id, monto: r2(d), quien: t.titular || S.user.id, desc: "Pago de " + t.nombre.split(" · ")[0] }); }
@@ -779,6 +805,12 @@ $("tCtas").addEventListener("change", async e => {
 });
 
 // ---------- Ajustar saldo / deuda ----------
+async function agregarCobrar() {
+  const nombre = $("ncoNombre").value.trim(); if (!nombre) return msg("cMsg", "Escribe el nombre de la persona o empresa.", true);
+  const { data, error } = await sb.from("medios_pago").insert({ hogar_id: S.hogar.id, nombre, tipo: "cobrar", titular: $("ncoTit").value || null, orden: 70 }).select().single();
+  if (error) return msg("cMsg", errTxt(error), true);
+  S.medios.push(data); $("ncoNombre").value = ""; llenarSelects(); renderAjustes(); render(); msg("cMsg", `Agregado: ${nombre}.`);
+}
 function abrirAjuste(id) {
   const md = medioDe(id), b = balances(null), tarjeta = esTarjeta(md);
   const actual = tarjeta ? (b.deuda[id] || 0) : (b.saldo[id] || 0);
@@ -843,9 +875,9 @@ function llenarCatsForm(sel) {
 }
 function llenarMediosForm(sel, dest) {
   const t = S.dTipo;
-  const f = t === "gasto" ? () => true : t === "ingreso" ? m => esCuenta(m) || esTarjeta(m) : esCuenta;
+  const f = t === "gasto" ? m => !esCobrar(m) : t === "ingreso" ? m => esCuenta(m) || esTarjeta(m) : m => esCuenta(m) || esCobrar(m) || esTarjeta(m) || !!m.cuenta_id;
   $("dMedio").innerHTML = opcionesMedios(f, sel); $("dMedio").value = sel || "";
-  if (t === "transferencia") { $("dDest").innerHTML = opcionesMedios(m => esCuenta(m) || esTarjeta(m), dest); $("dDest").value = dest || ""; }
+  if (t === "transferencia") { $("dDest").innerHTML = opcionesMedios(m => esCuenta(m) || esTarjeta(m) || esCobrar(m), dest); $("dDest").value = dest || ""; }
   actualizarForm();
 }
 function cuentaPorDefecto() {
@@ -870,7 +902,11 @@ function actualizarForm() {
   if (md) {
     if (t === "gasto") { if (esTarjeta(md)) { h = "Queda por pagar en la tarjeta: no sale de tu plata hasta que la pagues."; warn = true; } else { const c = cuentaDe(md); h = c ? `Se descuenta de ${c.nombre}.` : "Este medio no está vinculado a una cuenta (puedes vincularlo en Ajustes)."; } }
     else if (t === "ingreso") h = esTarjeta(md) ? "Devolución a la tarjeta: baja lo que debes." : `Entra a ${md.nombre}.`;
-    else h = `Sale de ${md.nombre}.`;
+    else {
+      h = esCobrar(md) ? `${md.nombre} te devuelve: baja lo que te debe.` : esTarjeta(md) ? "Se carga a la tarjeta: queda por pagar." : `Sale de ${(cuentaDe(md) || md).nombre}.`;
+      if (dd && esCobrar(dd)) h += ` Queda por cobrar a ${dd.nombre}; no cuenta como gasto.`;
+      else if (dd && esTarjeta(dd)) h += " Baja lo que debes en la tarjeta.";
+    }
   }
   $("dHint").textContent = h; $("dHint").className = "hint" + (warn ? " warn" : "");
   tcEq();
@@ -910,11 +946,11 @@ $("dTipo").addEventListener("click", e => {
 function etiquetasTipo() {
   const t = S.dTipo;
   $("dQuienLbl").textContent = t === "gasto" ? "¿Quién pagó?" : t === "ingreso" ? "¿Quién lo recibió?" : "¿Quién lo hizo?";
-  $("dMedioLbl").textContent = t === "gasto" ? "¿Con qué pagaste?" : t === "ingreso" ? "¿A qué cuenta entró?" : "Desde (cuenta)";
+  $("dMedioLbl").textContent = t === "gasto" ? "¿Con qué pagaste?" : t === "ingreso" ? "¿A qué cuenta entró?" : "Desde";
 }
 function abrir(m, pre = {}) {
   S.edit = m || null; S.dTipo = m?.tipo || pre.tipo || "gasto"; S.dQuien = m?.pagado_por || pre.quien || (S.persona || S.user.id); S.medioManual = !!m;
-  $("dTitulo").textContent = m ? "Editar movimiento" : (pre.destino ? "Pagar tarjeta" : "Nuevo movimiento");
+  $("dTitulo").textContent = m ? "Editar movimiento" : (pre.titulo || (pre.destino ? "Pagar tarjeta" : "Nuevo movimiento"));
   setSeg("dTipo", S.dTipo); etiquetasTipo(); quienSeg();
   $("dMonto").value = m ? m.monto.toFixed(2) : (pre.monto ? Number(pre.monto).toFixed(2) : ""); $("dTc").value = m?.tc ? m.tc.toFixed(3) : "";
   const hoy = new Date(), enMes = hoy.getFullYear() === S.mes.getFullYear() && hoy.getMonth() === S.mes.getMonth();
@@ -983,7 +1019,7 @@ function renderAjustes() {
   const ctas = S.medios.filter(m => m.activo && esCuenta(m));
   $("ajMedios").innerHTML = S.medios.filter(m => m.activo).map(m => { const t = TIPO_MEDIO[m.tipo] || TIPO_MEDIO.otro;
     const ops = '<option value="">Compartido</option>' + S.miembros.map(mb => `<option value="${esc(mb.user_id)}"${mb.user_id === m.titular ? " selected" : ""}>De ${esc(mb.nombre)}</option>`).join("");
-    const vinc = !esCuenta(m) && !esTarjeta(m) ? `<select class="vin" data-medio="${esc(m.id)}" aria-label="Cuenta de ${esc(m.nombre)}"><option value="">Sin cuenta</option>${ctas.map(c => `<option value="${esc(c.id)}"${c.id === m.cuenta_id ? " selected" : ""}>Descuenta de ${esc(c.nombre)}</option>`).join("")}</select>` : "";
+    const vinc = !esCuenta(m) && !esTarjeta(m) && !esCobrar(m) ? `<select class="vin" data-medio="${esc(m.id)}" aria-label="Cuenta de ${esc(m.nombre)}"><option value="">Sin cuenta</option>${ctas.map(c => `<option value="${esc(c.id)}"${c.id === m.cuenta_id ? " selected" : ""}>Descuenta de ${esc(c.nombre)}</option>`).join("")}</select>` : "";
     return `<div class="item"><span style="flex:1 1 180px"><span class="pt" style="background:${t[1]}"></span> ${esc(m.nombre)}<br><span class="muted">${t[0]}${m.moneda === "USD" ? " · en dólares" : ""}</span></span>
       ${vinc}<select class="tit" data-medio="${esc(m.id)}" aria-label="Titular de ${esc(m.nombre)}">${ops}</select>
       <button class="x" data-medio="${esc(m.id)}" type="button">Quitar</button></div>`; }).join("");
